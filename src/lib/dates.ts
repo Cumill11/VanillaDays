@@ -166,6 +166,8 @@ export function getPolishHolidays(year: number): Record<string, string> {
   add(new Date(year, 7, 15), "Wniebowzięcie NMP");
   add(new Date(year, 10, 1), "Wszyscy Święci");
   add(new Date(year, 10, 11), "Niepodległość");
+  // Wigilia jest dniem wolnym od pracy od 2025 r.
+  if (year >= 2025) add(new Date(year, 11, 24), "Wigilia");
   add(new Date(year, 11, 25), "Boże Narodzenie");
   add(new Date(year, 11, 26), "2. dzień Bożego Narodzenia");
   return holidays;
