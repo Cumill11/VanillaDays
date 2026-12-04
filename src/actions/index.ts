@@ -1,6 +1,7 @@
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { env } from "cloudflare:workers";
+import { isDayOff } from "@/lib/dates";
 import { LEAVE_TYPE_KEYS } from "@/lib/leaveTypes";
 
 const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Nieprawidłowa data");
@@ -31,6 +32,12 @@ export const server = {
       if (notes.length > 500) {
         throw new ActionError({ code: "BAD_REQUEST", message: "Notatka jest za długa" });
       }
+      if (isDayOff(input.date)) {
+        throw new ActionError({
+          code: "BAD_REQUEST",
+          message: "Ten dzień jest wolny od pracy (weekend lub święto)",
+        });
+      }
       const noteValue = notes || null;
       const id = Number.parseInt(input.id || "", 10);
 
@@ -46,8 +53,15 @@ export const server = {
             .bind(input.date, input.type, noteValue)
             .run();
         }
-      } catch {
-        throw new ActionError({ code: "CONFLICT", message: "Wpis dla tej daty już istnieje" });
+      } catch (err) {
+        if (String(err).includes("UNIQUE constraint failed")) {
+          throw new ActionError({ code: "CONFLICT", message: "Wpis dla tej daty już istnieje" });
+        }
+        console.error("saveEntry", err);
+        throw new ActionError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Nie udało się zapisać wpisu. Spróbuj ponownie.",
+        });
       }
     },
   }),

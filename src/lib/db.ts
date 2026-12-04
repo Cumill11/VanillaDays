@@ -1,7 +1,5 @@
 import type { LeaveEntry, LeaveType, OvertimeEntry, YearConfig } from "./types";
-import { fmtDays, isoDate, MONTH_SHORT, nowInPoland } from "./dates";
-
-const OKOL_LIMIT = 2;
+import { fmtDays, getSaturdayHolidays, isoDate, MONTH_SHORT, nowInPoland } from "./dates";
 
 export async function getOrCreateConfig(db: D1Database, year: number): Promise<YearConfig> {
   const existing = await db
@@ -51,7 +49,8 @@ export async function getBalance(db: D1Database, year: number) {
 
   const vacUsed = counts.vacation || 0;
   const hoUsed = counts.home_office || 0;
-  const okolUsed = counts.okolicznosciowy || 0;
+  const zaUsed = counts.za_swieto || 0;
+  const saturdayHolidays = getSaturdayHolidays(year);
 
   const vacTotal =
     Math.round((Number(cfg.vacation_limit) + Number(cfg.vacation_carried_over)) * 100) / 100;
@@ -71,15 +70,17 @@ export async function getBalance(db: D1Database, year: number) {
       remaining: hoLimit - hoUsed,
       pct: hoLimit ? Math.min(100, Math.round((hoUsed / hoLimit) * 100)) : 0,
     },
-    okolicznosciowy: {
-      limit: OKOL_LIMIT,
-      used: okolUsed,
-      remaining: Math.max(0, OKOL_LIMIT - okolUsed),
-      pct: Math.min(100, Math.round((okolUsed / OKOL_LIMIT) * 100)),
-    },
+    okolicznosciowy: { used: counts.okolicznosciowy || 0 },
     bezplatny: { used: counts.bezplatny || 0 },
     l4: { used: counts.l4 || 0 },
-    za_swieto: { used: counts.za_swieto || 0 },
+    za_swieto: {
+      holidays: saturdayHolidays,
+      used: zaUsed,
+      remaining: Math.max(0, saturdayHolidays.length - zaUsed),
+      pct: saturdayHolidays.length
+        ? Math.min(100, Math.round((zaUsed / saturdayHolidays.length) * 100))
+        : 0,
+    },
     overtime_balance: (overtime.earned || 0) - (overtime.taken || 0),
   };
 }
@@ -214,14 +215,6 @@ export function getWarnings(year: number, balance: Awaited<ReturnType<typeof get
       "warning",
       `Zostały ${hoRem} ${hoRem === 1 ? "dzień" : "dni"} HO`,
       "Pamiętaj, że HO nie przechodzi na kolejny rok.",
-    ]);
-  }
-
-  if (balance.okolicznosciowy.remaining === 0) {
-    warns.push([
-      "warning",
-      "Limit urlopu okolicznościowego wyczerpany",
-      `Wykorzystałeś już ${OKOL_LIMIT} dni urlopu okolicznościowego w tym roku.`,
     ]);
   }
 

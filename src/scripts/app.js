@@ -62,6 +62,8 @@ function initEntryModal() {
   const submit = form.querySelector("[data-entry-submit]");
   const submitLabel = form.querySelector("[data-entry-submit-label]");
   const spinner = form.querySelector("[data-entry-spinner]");
+  const deleteButton = form.querySelector("[data-entry-delete]");
+  let currentEntry = null;
 
   function setType(type) {
     typeInput.value = type;
@@ -80,6 +82,7 @@ function initEntryModal() {
   }
 
   function openModal(entry, prefillDate = "") {
+    currentEntry = entry;
     form.reset();
     errorBox.hidden = true;
     errorBox.textContent = "";
@@ -89,6 +92,7 @@ function initEntryModal() {
     dateInput.value = entry?.date ? String(entry.date).substring(0, 10) : prefillDate;
     notesInput.value = entry?.notes || "";
     setType(entry?.type || "vacation");
+    deleteButton.hidden = !entry?.id;
     modal.hidden = false;
     dateInput.focus();
   }
@@ -109,13 +113,11 @@ function initEntryModal() {
     if (event.key === "Escape" && !modal.hidden) closeModal();
   });
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    submit.disabled = true;
-    spinner.hidden = false;
+  async function runAction(call, button) {
+    button.disabled = true;
     errorBox.hidden = true;
     try {
-      const { error } = await actions.saveEntry(new FormData(form));
+      const { error } = await call();
       if (!error) {
         window.location.reload();
         return;
@@ -125,14 +127,29 @@ function initEntryModal() {
       errorBox.textContent = "Brak połączenia. Spróbuj ponownie.";
     }
     errorBox.hidden = false;
-    submit.disabled = false;
+    button.disabled = false;
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    spinner.hidden = false;
+    await runAction(() => actions.saveEntry(new FormData(form)), submit);
     spinner.hidden = true;
+  });
+
+  deleteButton.addEventListener("click", async () => {
+    const date = String(currentEntry.date).substring(0, 10);
+    if (!window.confirm(`Usunąć wpis z dnia ${date}?`)) return;
+    const data = new FormData();
+    data.set("id", currentEntry.id);
+    await runAction(() => actions.deleteEntry(data), deleteButton);
   });
 }
 
 function initEntryTriggers() {
   document.querySelectorAll("[data-add-entry]").forEach((day) => {
-    day.addEventListener("click", () => {
+    day.addEventListener("click", (event) => {
+      if (event.target.closest("button")) return;
       window.dispatchEvent(new CustomEvent("open-add", { detail: { date: day.dataset.date } }));
     });
   });

@@ -172,3 +172,16 @@ export function getPolishHolidays(year: number): Record<string, string> {
   add(new Date(year, 11, 26), "2. dzień Bożego Narodzenia");
   return holidays;
 }
+
+/** Weekend albo święto — w takie dni nie dodaje się wpisów. */
+export function isDayOff(iso: string): boolean {
+  const d = parseISODate(iso);
+  return d.getDay() === 0 || d.getDay() === 6 || iso in getPolishHolidays(d.getFullYear());
+}
+
+/** Święta wypadające w sobotę — za każde przysługuje dzień wolny (art. 130 § 2 KP). */
+export function getSaturdayHolidays(year: number): Date[] {
+  return Object.keys(getPolishHolidays(year))
+    .map(parseISODate)
+    .filter((d) => d.getDay() === 6);
+}

@@ -329,8 +329,8 @@ textarea {
 .progress-fill--ho {
   background: var(--ho);
 }
-.progress-fill--okol {
-  background: var(--okol);
+.progress-fill--za {
+  background: var(--za);
 }
 .progress-bar--full {
   width: 100%;
@@ -1126,9 +1126,6 @@ textarea.field-input {
   font-size: 0.7rem;
   color: var(--warning);
 }
-.ol-badge--warn {
-  color: var(--warning);
-}
 
 /* Modal */
 .modal-backdrop {
@@ -1172,6 +1169,13 @@ textarea.field-input {
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 0.25rem;
+}
+.btn-delete {
+  margin-right: auto;
+  color: var(--error);
+}
+.btn-delete:hover {
+  background: rgba(242, 184, 181, 0.1);
 }
 .form-error {
   font-size: 0.8rem;

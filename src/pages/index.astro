@@ -6,7 +6,7 @@ import Chip from "@/components/Chip.astro";
 import Field from "@/components/Field.astro";
 import Icon from "@/components/Icon.astro";
 import { getBalance, getRecentEntries, getStats, getWarnings } from "@/lib/db";
-import { fmtDatePl, fmtDays, fmtHours, parseYear, yearContext } from "@/lib/dates";
+import { fmtDatePl, fmtDays, fmtHours, MONTH_SHORT, parseYear, yearContext } from "@/lib/dates";
 import { getLeaveTypeMeta } from "@/lib/leaveTypes";
 
 const otResult = Astro.getActionResult(actions.saveOvertime);
@@ -25,6 +25,10 @@ const warnings = getWarnings(year, balance);
 if (otResult?.error) {
   warnings.unshift(["error", "Nie udało się zapisać nadgodzin", otResult.error.message]);
 }
+
+const zaHolidays = balance.za_swieto.holidays
+  .map((d) => `${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`)
+  .join(", ");
 
 const chartMax = Math.max(1, ...stats.map((m) => Math.max(m.vacation, m.home_office)));
 const hasChartData = stats.some((m) => m.vacation || m.home_office);
@@ -195,26 +199,13 @@ const barHeight = (value: number) => `height:${Math.round((value / chartMax) * 1
         <div class="ol-icon ol-icon--okol"><Icon name="celebration" /></div>
         <div class="ol-body">
           <span class="ol-label">Urlop okolicznościowy</span>
-          <span class="ol-sub">max {balance.okolicznosciowy.limit} dni/rok</span>
+          <span class="ol-sub">1 lub 2 dni na zdarzenie</span>
         </div>
         <div class="ol-count">
           <span class="ol-used ol-used--okol">{balance.okolicznosciowy.used}</span>
-          <span class="ol-limit">/ {balance.okolicznosciowy.limit}</span>
+          <span class="ol-limit">dni</span>
         </div>
-        <div class="ol-progress">
-          <div class="progress-bar progress-bar--full">
-            <div
-              class="progress-fill progress-fill--okol"
-              style={`width:${balance.okolicznosciowy.pct}%`}
-            >
-            </div>
-          </div>
-          {
-            balance.okolicznosciowy.remaining === 0 && (
-              <span class="ol-badge ol-badge--warn">Limit wyczerpany</span>
-            )
-          }
-        </div>
+        <div class="ol-progress"></div>
       </div>
       <div class="ol-item">
         <div class="ol-icon ol-icon--bezp"><Icon name="money_off" /></div>
@@ -244,13 +235,25 @@ const barHeight = (value: number) => `height:${Math.round((value / chartMax) * 1
         <div class="ol-icon ol-icon--za"><Icon name="event_repeat" /></div>
         <div class="ol-body">
           <span class="ol-label">Urlop za święto</span>
-          <span class="ol-sub">nie wlicza się do urlopu</span>
+          <span class="ol-sub">
+            {zaHolidays ? `za święta w sobotę: ${zaHolidays}` : "brak świąt w sobotę"}
+          </span>
         </div>
         <div class="ol-count">
           <span class="ol-used ol-used--za">{balance.za_swieto.used}</span>
-          <span class="ol-limit">dni</span>
+          <span class="ol-limit">/ {balance.za_swieto.holidays.length}</span>
         </div>
-        <div class="ol-progress"></div>
+        <div class="ol-progress">
+          <div class="progress-bar progress-bar--full">
+            <div class="progress-fill progress-fill--za" style={`width:${balance.za_swieto.pct}%`}>
+            </div>
+          </div>
+          {
+            balance.za_swieto.remaining > 0 && (
+              <span class="ol-badge">Do odebrania: {balance.za_swieto.remaining}</span>
+            )
+          }
+        </div>
       </div>
     </div>
   </div>

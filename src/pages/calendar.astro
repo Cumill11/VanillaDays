@@ -19,8 +19,7 @@ import {
 import { LEAVE_TYPES } from "@/lib/leaveTypes";
 import type { LeaveEntry, OvertimeEntry } from "@/lib/types";
 
-const deleted =
-  Astro.getActionResult(actions.deleteEntry) ?? Astro.getActionResult(actions.deleteOvertime);
+const deleted = Astro.getActionResult(actions.deleteOvertime);
 if (deleted && !deleted.error) {
   return Astro.redirect(Astro.request.headers.get("referer") || "/calendar", 303);
 }
@@ -35,7 +34,12 @@ const [entries, overtime] = await Promise.all([
   getEntriesBetween(env.DB, start, end),
   getOvertimeBetween(env.DB, start, end),
 ]);
-const holidays = getPolishHolidays(year);
+// Siatka pokazuje też dni sąsiednich miesięcy — w styczniu i grudniu z innego roku.
+const holidays = {
+  ...getPolishHolidays(year - 1),
+  ...getPolishHolidays(year),
+  ...getPolishHolidays(year + 1),
+};
 
 const entriesByDate = new Map<string, LeaveEntry[]>();
 const overtimeByDate = new Map<string, OvertimeEntry[]>();
@@ -110,7 +114,7 @@ const legendTypes = [
           const inMonth = day.getMonth() + 1 === month;
           const isWeekend = day.getDay() === 0 || day.getDay() === 6;
           const isHoliday = dateStr in holidays;
-          const canAdd = inMonth && !isWeekend && dayEntries.length === 0;
+          const canAdd = inMonth && !isWeekend && !isHoliday && dayEntries.length === 0;
           const firstOfType = LEAVE_TYPES.map(({ type }) =>
             dayEntries.find((entry) => entry.type === type),
           ).filter(Boolean) as LeaveEntry[];
@@ -207,7 +211,10 @@ const legendTypes = [
 
       <p class="legend-hint">
         <Icon name="info" size={14} />
-        <span>Dotknij wolny dzień, aby dodać wpis · dotknij istniejący, aby go usunąć</span>
+        <span>
+          Dotknij pusty dzień roboczy, aby dodać wpis · dotknij wpis, aby go edytować · dotknij
+          nadgodziny, aby je usunąć
+        </span>
       </p>
     </div>
   </div>

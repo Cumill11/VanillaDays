@@ -1,5 +1,4 @@
 ---
-import { actions } from "astro:actions";
 import Icon from "@/components/Icon.astro";
 import { getLeaveTypeMeta } from "@/lib/leaveTypes";
 import type { LeaveEntry } from "@/lib/types";
@@ -9,22 +8,14 @@ interface Props {
 }
 
 const { entry } = Astro.props;
-const date = entry.date.substring(0, 10);
 const meta = getLeaveTypeMeta(entry.type);
 ---
 
-<form
-  method="post"
-  action={actions.deleteEntry}
-  class="chip-form"
-  data-confirm={`Usunąć wpis z dnia ${date}?`}
+<button
+  type="button"
+  class:list={["cal-chip", `cal-chip--${meta.cls}`]}
+  data-edit-entry={JSON.stringify(entry)}
+  title={`${meta.label} — kliknij, aby edytować`}
 >
-  <input type="hidden" name="id" value={entry.id} />
-  <button
-    type="submit"
-    class:list={["cal-chip", `cal-chip--${meta.cls}`]}
-    title={`${meta.label} — kliknij, aby usunąć`}
-  >
-    <Icon name={meta.icon} size={10} />{meta.calendarLabel}
-  </button>
-</form>
+  <Icon name={meta.icon} size={10} />{meta.calendarLabel}
+</button>
