@@ -124,7 +124,7 @@ const hoCount = entries.filter((entry) => entry.type === "home_office").length;
         {
           hoCount > 0 && (
             <Chip class="chip--ho" icon="home">
-              {hoCount} dni HO
+              {fmtDays(hoCount)} HO
             </Chip>
           )
         }
@@ -207,7 +207,7 @@ const hoCount = entries.filter((entry) => entry.type === "home_office").length;
               </Chip>
             )}
             <Chip class={otBalance >= 0 ? "chip--ot" : "chip--bezp"}>
-              Saldo: {fmtHours(otBalance)}h
+              Bilans okresu: {fmtHours(otBalance)}h
             </Chip>
           </div>
         </div>

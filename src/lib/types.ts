@@ -3,12 +3,15 @@ import type { LeaveType } from "./leaveTypes";
 export type { LeaveType };
 type OvertimeType = "earned" | "taken";
 
-export interface YearConfig {
-  id: number;
-  year: number;
+export interface YearLimits {
   vacation_limit: number;
   ho_limit: number;
   vacation_carried_over: number;
+}
+
+export interface YearConfig extends YearLimits {
+  id: number;
+  year: number;
   created_at: string;
 }
 

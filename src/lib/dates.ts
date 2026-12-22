@@ -61,10 +61,13 @@ function parseISODate(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
+const MIN_YEAR = 2020;
+const YEARS_AHEAD = 2;
+
 export function parseYear(value: string | null | undefined): number {
   const parsed = Number.parseInt(value || "", 10);
   const current = nowInPoland().getFullYear();
-  if (parsed >= 2020 && parsed <= current + 2) return parsed;
+  if (parsed >= MIN_YEAR && parsed <= current + YEARS_AHEAD) return parsed;
   return current;
 }
 
@@ -84,18 +87,29 @@ export function yearContext() {
   const today = nowInPoland();
   const cy = today.getFullYear();
   return {
-    yearOptions: Array.from({ length: cy + 2 - 2023 }, (_, i) => 2023 + i),
+    yearOptions: Array.from({ length: cy + YEARS_AHEAD - MIN_YEAR + 1 }, (_, i) => MIN_YEAR + i),
     today,
     todayIso: isoDate(today),
   };
 }
 
+/** 1 → „dzień”, reszta → „dni”. */
+export function dayWord(days: number): string {
+  return days === 1 ? "dzień" : "dni";
+}
+
 export function fmtDays(days: number): string {
   const full = Math.trunc(days);
   const hours = Math.round((days - full) * 8 * 2) / 2;
-  if (hours === 0) return `${full} dni`;
+  if (hours === 0) return `${full} ${dayWord(full)}`;
   if (full === 0) return `${hours}h`;
-  return `${full} dni ${hours}h`;
+  return `${full} ${dayWord(full)} ${hours}h`;
+}
+
+/** „Został 1 dzień”, „Zostały 3 dni”, „Zostało 5 dni”. */
+export function fmtDaysLeft(days: number): string {
+  const verb = days === 1 ? "Został" : days >= 2 && days <= 4 ? "Zostały" : "Zostało";
+  return `${verb} ${fmtDays(days)}`;
 }
 
 /** Godziny bez zbędnych zer, z połówkami: 4 → "4", 3.5 → "3.5". */

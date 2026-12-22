@@ -1,4 +1,6 @@
 import { actions } from "astro:actions";
+import { actionErrorMessage } from "../lib/actionErrors";
+import { splitNotes } from "../lib/entryNotes";
 
 function initYearSelects() {
   document.querySelectorAll("[data-year-select]").forEach((select) => {
@@ -34,11 +36,17 @@ function initOvertimeToggle() {
   document.querySelectorAll("[data-overtime-card]").forEach((card) => {
     const wrap = card.querySelector("[data-overtime-form-wrap]");
     const typeInput = card.querySelector("[data-overtime-type]");
-    card.querySelectorAll("[data-overtime-mode]").forEach((button) => {
+    const modeButtons = card.querySelectorAll("[data-overtime-mode]");
+    modeButtons.forEach((button) => {
       button.addEventListener("click", () => {
         const selected = typeInput.value === button.dataset.overtimeMode;
         typeInput.value = selected ? "" : button.dataset.overtimeMode;
         wrap.hidden = selected;
+        modeButtons.forEach((other) => {
+          const active = other.dataset.overtimeMode === typeInput.value;
+          other.classList.toggle("active", active);
+          other.setAttribute("aria-pressed", String(active));
+        });
       });
     });
   });
@@ -90,8 +98,12 @@ function initEntryModal() {
     title.textContent = entry?.id ? "Edytuj wpis" : "Dodaj wpis";
     submitLabel.textContent = entry?.id ? "Zapisz" : "Dodaj";
     dateInput.value = entry?.date ? String(entry.date).substring(0, 10) : prefillDate;
-    notesInput.value = entry?.notes || "";
-    setType(entry?.type || "vacation");
+    const type = entry?.type || "vacation";
+    const { detail, notes } = splitNotes(type, entry?.notes || "");
+    notesInput.value = notes;
+    const detailInput = form.querySelector(`[data-entry-detail="${type}"]`);
+    if (detailInput) detailInput.value = detail;
+    setType(type);
     deleteButton.hidden = !entry?.id;
     modal.hidden = false;
     dateInput.focus();
@@ -122,7 +134,7 @@ function initEntryModal() {
         window.location.reload();
         return;
       }
-      errorBox.textContent = error.message || "Wystąpił błąd. Spróbuj ponownie.";
+      errorBox.textContent = actionErrorMessage(error);
     } catch {
       errorBox.textContent = "Brak połączenia. Spróbuj ponownie.";
     }

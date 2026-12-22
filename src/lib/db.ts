@@ -1,25 +1,53 @@
-import type { LeaveEntry, LeaveType, OvertimeEntry, YearConfig } from "./types";
-import { fmtDays, getSaturdayHolidays, isoDate, MONTH_SHORT, nowInPoland } from "./dates";
+import type { LeaveEntry, LeaveType, OvertimeEntry, YearConfig, YearLimits } from "./types";
+import {
+  fmtDays,
+  fmtDaysLeft,
+  getSaturdayHolidays,
+  isoDate,
+  MONTH_SHORT,
+  nowInPoland,
+} from "./dates";
 
-export async function getOrCreateConfig(db: D1Database, year: number): Promise<YearConfig> {
-  const existing = await db
-    .prepare("SELECT * FROM year_config WHERE year = ?")
+const DEFAULT_LIMITS: YearLimits = {
+  vacation_limit: 26,
+  ho_limit: 24,
+  vacation_carried_over: 0,
+};
+const MAX_CARRIED_OVER = 50;
+
+/**
+ * Limity roku. Rok bez zapisanych ustawień dziedziczy je z ostatniego zapisanego, a urlop
+ * przeniesiony liczy na bieżąco z niewykorzystanych dni — dopóki ktoś nie zapisze ustawień.
+ */
+export async function getYearLimits(db: D1Database, year: number): Promise<YearLimits> {
+  const base = await db
+    .prepare("SELECT * FROM year_config WHERE year <= ? ORDER BY year DESC LIMIT 1")
     .bind(year)
     .first<YearConfig>();
-  if (existing) return existing;
+  if (!base) return DEFAULT_LIMITS;
+  if (base.year === year) return base;
 
-  await db
+  const rows = await db
     .prepare(
-      "INSERT INTO year_config (year, vacation_limit, ho_limit, vacation_carried_over) VALUES (?, 26, 24, 0) ON CONFLICT(year) DO NOTHING",
+      `SELECT CAST(substr(date, 1, 4) AS INTEGER) AS year, COUNT(*) AS days
+       FROM leave_entries
+       WHERE type = 'vacation' AND date >= ? AND date < ?
+       GROUP BY 1`,
     )
-    .bind(year)
-    .run();
-  const created = await db
-    .prepare("SELECT * FROM year_config WHERE year = ?")
-    .bind(year)
-    .first<YearConfig>();
-  if (!created) throw new Error("Nie udało się utworzyć konfiguracji roku");
-  return created;
+    .bind(`${base.year}-01-01`, `${year}-01-01`)
+    .all<{ year: number; days: number }>();
+  const used = new Map((rows.results || []).map((row) => [Number(row.year), Number(row.days)]));
+
+  let carried = Number(base.vacation_carried_over);
+  for (let y = base.year; y < year; y++) {
+    const left = Number(base.vacation_limit) + carried - (used.get(y) ?? 0);
+    carried = Math.min(MAX_CARRIED_OVER, Math.max(0, left));
+  }
+  return {
+    vacation_limit: base.vacation_limit,
+    ho_limit: base.ho_limit,
+    vacation_carried_over: carried,
+  };
 }
 
 export async function getBalance(db: D1Database, year: number) {
@@ -27,18 +55,17 @@ export async function getBalance(db: D1Database, year: number) {
   const end = `${year}-12-31`;
 
   const [cfg, leaveRows, otRows] = await Promise.all([
-    getOrCreateConfig(db, year),
+    getYearLimits(db, year),
     db
       .prepare(
         "SELECT type, COUNT(*) AS days FROM leave_entries WHERE date >= ? AND date <= ? GROUP BY type",
       )
       .bind(start, end)
       .all<{ type: string; days: number }>(),
+    // Nadgodziny przechodzą z roku na rok, więc saldo liczy się od początku ewidencji.
     db
-      .prepare(
-        "SELECT type, SUM(hours) AS hours FROM overtime_log WHERE date >= ? AND date <= ? GROUP BY type",
-      )
-      .bind(start, end)
+      .prepare("SELECT type, SUM(hours) AS hours FROM overtime_log WHERE date <= ? GROUP BY type")
+      .bind(end)
       .all<{ type: string; hours: number }>(),
   ]);
 
@@ -189,16 +216,17 @@ export function getWarnings(year: number, balance: Awaited<ReturnType<typeof get
   if (vacRem <= 0) {
     warns.push(["error", "Urlop wyczerpany", "Nie masz już dni urlopu na ten rok."]);
   } else if (vacRem <= 3) {
-    warns.push(["warning", `Zostało ${fmtDays(vacRem)} urlopu`, "Zaplanuj ostatnie dni urlopowe."]);
+    warns.push(["warning", `${fmtDaysLeft(vacRem)} urlopu`, "Zaplanuj ostatnie dni urlopowe."]);
   }
 
   if (today.getFullYear() === year) {
-    const end = new Date(year, 11, 31);
-    const daysLeft = Math.floor((end.getTime() - today.getTime()) / 86400000);
+    // Od północy do północy; round, bo zmiana czasu daje dobę 23- lub 25-godzinną.
+    const midnight = new Date(year, today.getMonth(), today.getDate());
+    const daysLeft = Math.round((new Date(year, 11, 31).getTime() - midnight.getTime()) / 86400000);
     if (daysLeft > 0 && daysLeft <= 60 && vacRem >= 3) {
       warns.push([
         "info",
-        `Koniec roku za ${daysLeft} dni`,
+        `Koniec roku za ${fmtDays(daysLeft)}`,
         `Masz jeszcze ${fmtDays(vacRem)} urlopu do wykorzystania lub przeniesienia.`,
       ]);
     }
@@ -213,7 +241,7 @@ export function getWarnings(year: number, balance: Awaited<ReturnType<typeof get
   } else if (hoRem <= 2) {
     warns.push([
       "warning",
-      `Zostały ${hoRem} ${hoRem === 1 ? "dzień" : "dni"} HO`,
+      `${fmtDaysLeft(hoRem)} HO`,
       "Pamiętaj, że HO nie przechodzi na kolejny rok.",
     ]);
   }

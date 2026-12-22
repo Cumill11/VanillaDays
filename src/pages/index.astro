@@ -5,8 +5,17 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import Chip from "@/components/Chip.astro";
 import Field from "@/components/Field.astro";
 import Icon from "@/components/Icon.astro";
+import { actionErrorMessage } from "@/lib/actionErrors";
 import { getBalance, getRecentEntries, getStats, getWarnings } from "@/lib/db";
-import { fmtDatePl, fmtDays, fmtHours, MONTH_SHORT, parseYear, yearContext } from "@/lib/dates";
+import {
+  dayWord,
+  fmtDatePl,
+  fmtDays,
+  fmtHours,
+  MONTH_SHORT,
+  parseYear,
+  yearContext,
+} from "@/lib/dates";
 import { getLeaveTypeMeta } from "@/lib/leaveTypes";
 
 const otResult = Astro.getActionResult(actions.saveOvertime);
@@ -23,7 +32,11 @@ const [balance, stats, recent] = await Promise.all([
 ]);
 const warnings = getWarnings(year, balance);
 if (otResult?.error) {
-  warnings.unshift(["error", "Nie udało się zapisać nadgodzin", otResult.error.message]);
+  warnings.unshift([
+    "error",
+    "Nie udało się zapisać nadgodzin",
+    actionErrorMessage(otResult.error),
+  ]);
 }
 
 const zaHolidays = balance.za_swieto.holidays
@@ -111,11 +124,21 @@ const barHeight = (value: number) => `height:${Math.round((value / chartMax) * 1
       </div>
       <div class="bc-sub">saldo nadgodzin</div>
       <div class="bc-footer bc-footer--compact">
-        <button type="button" class="chip chip--ot" data-overtime-mode="earned">
+        <button
+          type="button"
+          class="chip chip--ot"
+          data-overtime-mode="earned"
+          aria-pressed="false"
+        >
           <Icon name="add" size={12} />
           Zarobiłem
         </button>
-        <button type="button" class="chip chip--ot-taken" data-overtime-mode="taken">
+        <button
+          type="button"
+          class="chip chip--ot-taken"
+          data-overtime-mode="taken"
+          aria-pressed="false"
+        >
           <Icon name="remove" size={12} />
           Odebrałem
         </button>
@@ -181,7 +204,7 @@ const barHeight = (value: number) => `height:${Math.round((value / chartMax) * 1
       >
         {balance.home_office.remaining}
       </div>
-      <div class="bc-sub">dni pozostało</div>
+      <div class="bc-sub">{dayWord(balance.home_office.remaining)} pozostało</div>
       <div class="progress-bar">
         <div class="progress-fill progress-fill--ho" style={`width:${balance.home_office.pct}%`}>
         </div>
@@ -203,7 +226,7 @@ const barHeight = (value: number) => `height:${Math.round((value / chartMax) * 1
         </div>
         <div class="ol-count">
           <span class="ol-used ol-used--okol">{balance.okolicznosciowy.used}</span>
-          <span class="ol-limit">dni</span>
+          <span class="ol-limit">{dayWord(balance.okolicznosciowy.used)}</span>
         </div>
         <div class="ol-progress"></div>
       </div>
@@ -215,7 +238,7 @@ const barHeight = (value: number) => `height:${Math.round((value / chartMax) * 1
         </div>
         <div class="ol-count">
           <span class="ol-used ol-used--bezp">{balance.bezplatny.used}</span>
-          <span class="ol-limit">dni</span>
+          <span class="ol-limit">{dayWord(balance.bezplatny.used)}</span>
         </div>
         <div class="ol-progress"></div>
       </div>
@@ -227,7 +250,7 @@ const barHeight = (value: number) => `height:${Math.round((value / chartMax) * 1
         </div>
         <div class="ol-count">
           <span class="ol-used ol-used--l4">{balance.l4.used}</span>
-          <span class="ol-limit">dni</span>
+          <span class="ol-limit">{dayWord(balance.l4.used)}</span>
         </div>
         <div class="ol-progress"></div>
       </div>
@@ -270,12 +293,12 @@ const barHeight = (value: number) => `height:${Math.round((value / chartMax) * 1
                   <div
                     class="chart-bar chart-bar--vacation"
                     style={barHeight(month.vacation)}
-                    title={`${month.label}: ${month.vacation} dni urlopu`}
+                    title={`${month.label}: ${fmtDays(month.vacation)} urlopu`}
                   />
                   <div
                     class="chart-bar chart-bar--ho"
                     style={barHeight(month.home_office)}
-                    title={`${month.label}: ${month.home_office} dni HO`}
+                    title={`${month.label}: ${fmtDays(month.home_office)} HO`}
                   />
                 </div>
                 <span class="chart-label">{month.label}</span>

@@ -4,7 +4,8 @@ import { env } from "cloudflare:workers";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Field from "@/components/Field.astro";
 import Icon from "@/components/Icon.astro";
-import { getOrCreateConfig } from "@/lib/db";
+import { actionErrorMessage } from "@/lib/actionErrors";
+import { getYearLimits } from "@/lib/db";
 import { fmtDays, parseYear, yearContext } from "@/lib/dates";
 
 const year = parseYear(Astro.url.searchParams.get("year"));
@@ -15,9 +16,9 @@ if (result && !result.error) {
   return Astro.redirect(`/settings?year=${result.data.year}&saved=1`, 303);
 }
 const saved = Astro.url.searchParams.has("saved");
-const error = result?.error?.message || "";
+const error = result?.error ? actionErrorMessage(result.error) : "";
 
-const config = await getOrCreateConfig(env.DB, year);
+const config = await getYearLimits(env.DB, year);
 const carriedOver = Number(config.vacation_carried_over);
 const vacTotal = Number(config.vacation_limit) + carriedOver;
 ---
@@ -59,7 +60,7 @@ const vacTotal = Number(config.vacation_limit) + carriedOver;
           min="0"
           max="50"
           step="1"
-          hint="Ustaw ręcznie niewykorzystane dni z poprzedniego roku"
+          hint="Nowy rok sam przejmuje niewykorzystane dni z poprzedniego, dopóki nie zapiszesz tu ustawień"
         >
           <Fragment slot="label">
             <Icon name="move_down" size={16} />

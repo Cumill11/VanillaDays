@@ -2,6 +2,7 @@
 import "@/styles/style.css";
 import Field from "@/components/Field.astro";
 import Icon from "@/components/Icon.astro";
+import { OKOL_REASONS } from "@/lib/entryNotes";
 import { LEAVE_TYPES } from "@/lib/leaveTypes";
 
 interface Props {
@@ -25,16 +26,6 @@ const nav = [
   ["history", "history", "Historia", `/history?year=${year}`],
   ["settings", "settings", "Ustawienia", `/settings?year=${year}`],
 ] as const;
-
-const OKOL_REASONS = [
-  "Ślub własny (2 dni)",
-  "Ślub dziecka (1 dzień)",
-  "Urodzenie dziecka (2 dni)",
-  "Zgon i pogrzeb małżonka/dziecka/rodzica (2 dni)",
-  "Zgon i pogrzeb brata/siostry/teścia (1 dzień)",
-  "Zgon i pogrzeb babci/dziadka (1 dzień)",
-  "Inne",
-];
 ---
 
 <!doctype html>
@@ -150,7 +141,12 @@ const OKOL_REASONS = [
               id="entry-okol"
               wrapperAttrs={{ "data-entry-extra": "okolicznosciowy", hidden: true }}
             >
-              <select name="okol_reason" id="entry-okol" class="field-input">
+              <select
+                name="okol_reason"
+                id="entry-okol"
+                class="field-input"
+                data-entry-detail="okolicznosciowy"
+              >
                 <option value="">— wybierz powód (opcjonalnie) —</option>
                 {OKOL_REASONS.map((reason) => <option value={reason}>{reason}</option>)}
               </select>
@@ -162,6 +158,7 @@ const OKOL_REASONS = [
               type="text"
               id="entry-l4"
               name="l4_number"
+              data-entry-detail="l4"
               placeholder="np. ZLA/2025/XXXXX"
               wrapperAttrs={{ "data-entry-extra": "l4", hidden: true }}
             />
@@ -172,6 +169,7 @@ const OKOL_REASONS = [
               type="text"
               id="entry-za"
               name="za_swieto_day"
+              data-entry-detail="za_swieto"
               placeholder="np. Boże Narodzenie 25.12"
               wrapperAttrs={{ "data-entry-extra": "za_swieto", hidden: true }}
             />
