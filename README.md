@@ -25,7 +25,7 @@ Aplikacja działa pod `http://localhost:4321`.
 
 ## Wdrożenie
 
-Migracje i deploy:
+Migracje i deploy :
 
 ```bash
 npm run db:migrate:remote
